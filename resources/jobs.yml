@@ -1,0 +1,25 @@
+# resources/jobs.yml - declarative definition of the pipeline job (Databricks Asset Bundle style)
+resources:
+  jobs:
+    insurance_claims_e2e:
+      name: insurance-claims-e2e
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "6"
+            dependencies:
+              - databricks-labs-dqx==0.10.*
+      tasks:
+        - task_key: open_run
+          environment_key: default
+          notebook_task: {notebook_path: /src/pipeline/notebooks/00b_open_run}
+        - task_key: discovery
+          depends_on: [{task_key: open_run}]
+          environment_key: default
+          notebook_task:
+            notebook_path: /src/pipeline/notebooks/01_source_discovery
+            base_parameters: {object_id: CLAIMS, mode: apply, pipeline_run_id: "PIPERUN_{{job.run_id}}"}
+        # ... bronze, dq_bronze, silver, dq_silver, 4 products, 4 gates, close_run
+        # generated from the live job settings - see resources/README

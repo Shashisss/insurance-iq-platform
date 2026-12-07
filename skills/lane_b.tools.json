@@ -1,0 +1,68 @@
+{
+  "version": "1.0",
+  "description": "Tool contract for lane-b-onboard-and-answer. Implementations live in the pipeline; this file is the agreement between the skill and the code.",
+  "warehouse_id": "a29cf71dab51ad6d",
+  "tools": [
+    {
+      "name": "check_path",
+      "params": { "path": "string" },
+      "returns": { "exists": "bool", "is_csv": "bool", "files": "int" },
+      "side_effects": "none",
+      "impl": "dbutils.fs.ls"
+    },
+    {
+      "name": "run_stages",
+      "params": { "path": "string" },
+      "returns": { "object_id": "string", "rows_bronze": "int", "rows_silver": "int", "columns": "int", "status": "string" },
+      "side_effects": "registers control.ctl_source_object, writes bronze/<table> and silver/<table>, audit rows",
+      "impl": "notebooks/00c_bootstrap_sources -> 01 -> 02 -> 03 (or job auto-ingest, polled)",
+      "timeout_seconds": 600
+    },
+    {
+      "name": "propose",
+      "params": { "object_id": "string" },
+      "returns": {
+        "gold_candidate": { "product_id": "string", "column": "string", "expr": "string" },
+        "measure_candidate": { "measure_id": "string", "name": "string", "expression": "string", "definition": "string" },
+        "dimension_candidates": ["string"],
+        "pii_candidates": ["string"]
+      },
+      "side_effects": "writes control.ctl_gold_column (PENDING) and semantic.ctl_semantic_measure (DRAFT)",
+      "impl": "agent/classify_columns + agent/infer_relationships + _tools/review_card (list)"
+    },
+    {
+      "name": "approve",
+      "params": { "product": "string", "column": "string", "reviewer": "string", "comment": "string" },
+      "returns": { "decision": "APPROVED|REJECTED", "gold_rebuilt": "bool", "measures_approved": ["string"], "view": "string" },
+      "side_effects": "approval row, gold spec status, product rebuild, view publish",
+      "impl": "_tools/review_card (mode=approve|reject)",
+      "requires": "explicit yes from the named caller"
+    },
+    {
+      "name": "publish",
+      "params": { "domain": "string" },
+      "returns": { "view": "string", "measures": "int", "suspended": ["string"] },
+      "side_effects": "CREATE OR REPLACE of the metric view from APPROVED measures only",
+      "impl": "agent/publish_views / src/semantic/views.py"
+    },
+    {
+      "name": "reconcile",
+      "params": { "object_id": "string" },
+      "returns": { "checks": "int", "breaches": "int", "detail": ["string"] },
+      "side_effects": "audit.audit_reconciliation_check rows",
+      "impl": "notebooks/98_reconcile"
+    },
+    {
+      "name": "query_semantic",
+      "params": { "question": "string", "view": "string" },
+      "returns": { "sql": "string", "value": "any", "basis": "string" },
+      "side_effects": "none â read only over semantic.*",
+      "impl": "SQL against the metric view, or the Genie space for that domain"
+    }
+  ],
+  "identities": {
+    "required": "channel identity of the caller",
+    "recorded_in": "semantic.ctl_measure_approval.reviewer",
+    "if_not_owner": "approve as PENDING and name the owner from governance.ctl_data_owner"
+  }
+}

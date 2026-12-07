@@ -1,0 +1,8 @@
+# config/dev.yaml
+catalog: insurance
+environment: DEV
+dq_fail_on_critical: false
+dq_max_quarantine_pct: 1.0
+# schema drift: additions are adopted automatically; removals always need a human
+auto_map_new_columns: true
+new_column_classification: UNCLASSIFIED

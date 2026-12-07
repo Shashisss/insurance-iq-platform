@@ -1,0 +1,15 @@
+# databricks.yml - bundle entry point
+bundle:
+  name: insurance-iq-framework
+
+include:
+  - resources/*.yml
+
+targets:
+  dev:
+    default: true
+    workspace:
+      host: https://adb-7405619715259843.3.azuredatabricks.net
+  prod:
+    workspace:
+      host: https://adb-7405619715259843.3.azuredatabricks.net

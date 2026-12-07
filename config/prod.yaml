@@ -1,0 +1,7 @@
+# config/prod.yaml
+catalog: insurance
+environment: PROD
+dq_fail_on_critical: true
+dq_max_quarantine_pct: 0.1
+auto_map_new_columns: false
+new_column_classification: UNCLASSIFIED
